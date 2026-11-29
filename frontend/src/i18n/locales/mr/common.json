@@ -141,7 +141,8 @@
     "sheet": "खातेदार यादी",
     "weekly": "साप्ताहिक आढावा",
     "sheetShort": "यादी",
-    "weeklyShort": "आठवडा"
+    "weeklyShort": "आठवडा",
+    "live": "Live नकाशा"
   },
   "roles": {
     "admin": "अ‍ॅडमिन",

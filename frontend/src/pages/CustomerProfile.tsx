@@ -9,6 +9,7 @@ import { fdate, mapsUrl, telUrl, waUrl } from '@/lib/format'
 import { useToast } from '@/lib/toast'
 import GuarantorForm, { type GuarantorData } from '@/components/GuarantorForm'
 import { Avatar, Badge, Button, Card, EmptyState, ErrorState, ListSkeleton, Money, PageHeader, Pagination, Row, Select, Sheet, StatCard, StatusBadge, Tabs, errMsg } from '@/components/ui'
+import CustomerLocation from '@/components/CustomerLocation'
 
 type Tab = 'khata' | 'ledger' | 'advance' | 'payments' | 'guarantors' | 'documents'
 
@@ -82,6 +83,8 @@ export default function CustomerProfile() {
         <StatCard label={t('advance')} value={<Money v={tot.advance_balance} />} tone="adv" />
         <StatCard label={t('penalty')} value={<Money v={tot.penalty_outstanding} />} tone="over" />
       </div>
+
+      <CustomerLocation customer={c} />
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
 

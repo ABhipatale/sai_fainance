@@ -55,3 +55,10 @@ Artisan::command('finance:notify-due', function () {
 Schedule::command('finance:apply-advance')->dailyAt('00:10');
 Schedule::command('finance:notify-due')->dailyAt('07:00');
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+/** Staff location points are kept for a limited time only. */
+Artisan::command('finance:prune-locations', function () {
+    $n = \App\Models\StaffLocation::where('recorded_at', '<', now()->subDays(\App\Http\Controllers\Api\DutyController::KEEP_DAYS))->delete();
+    $this->info("Deleted $n old location point(s).");
+})->purpose('Delete staff location points older than the retention period');
+Schedule::command('finance:prune-locations')->dailyAt('02:30');

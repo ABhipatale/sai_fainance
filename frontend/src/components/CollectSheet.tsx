@@ -13,6 +13,7 @@ import { fdate, money, num, todayISO, waUrl } from '@/lib/format'
 import { useToast } from '@/lib/toast'
 import { Badge, Button, ConfirmDialog, Field, Input, Segmented, SearchSelect, Select, Sheet, Textarea, errMsg } from './ui'
 import type { LoanCard } from './FlowParts'
+import { freshPosition, getPosition } from '@/lib/geo'
 
 export type CollectMode = 'auto' | 'advance'
 
@@ -81,6 +82,10 @@ export default function CollectSheet({ open, onClose, loan, mode: initialMode = 
 
   // reset the form (and create a fresh idempotency key) every time the sheet opens
   useEffect(() => {
+    if (open) getPosition() // refresh the GPS fix in the background – the payment records where it was taken
+  }, [open])
+
+  useEffect(() => {
     if (!open || !loan) return
     keyRef.current = newKey()
     setMode(initialMode)
@@ -134,6 +139,8 @@ export default function CollectSheet({ open, onClose, loan, mode: initialMode = 
       penalty_amount: !advanceMode && num(v.penalty_amount) > 0 ? v.penalty_amount : undefined,
       old_khata_amount: !advanceMode && num(v.old_khata_amount) > 0 ? v.old_khata_amount : undefined,
       idempotency_key: keyRef.current, // same key for every retry of THIS payment
+      lat: freshPosition()?.lat,
+      lng: freshPosition()?.lng,
     }
     setConfirm(true)
   })

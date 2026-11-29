@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  BarChart3, Banknote, CalendarRange, ListChecks, CloudOff, Download, FilePlus2, Home, LogOut, MoreHorizontal, RefreshCw, Settings, ShieldAlert, Users, UserCog,
+  BarChart3, Banknote, CalendarRange, ListChecks, CloudOff, Download, FilePlus2, Home, LogOut, MoreHorizontal, RefreshCw, Settings, ShieldAlert, Users, UserCog, MapPinned,
 } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { syncQueue, useQueue } from '@/lib/offline'
 import { LANGS } from '@/i18n'
 import { Avatar, Sheet, cn } from './ui'
+import DutyBar from './DutyBar'
 
 interface NavItem { to: string; key: string; icon: typeof Home; perm?: string; end?: boolean }
 
@@ -18,6 +19,7 @@ const NAV: NavItem[] = [
   { to: '/collection', key: 'collection', icon: Banknote, perm: 'payments.collect' },
   { to: '/sheet', key: 'sheet', icon: ListChecks, perm: 'payments.view' },
   { to: '/staff', key: 'staff', icon: UserCog, perm: 'recovery.view' },
+  { to: '/live', key: 'live', icon: MapPinned, perm: 'recovery.view' },
   { to: '/reports', key: 'reports', icon: BarChart3, perm: 'reports.view' },
   { to: '/penalties', key: 'penalties', icon: ShieldAlert, perm: 'penalties.view' },
   { to: '/settings', key: 'settings', icon: Settings },
@@ -152,6 +154,7 @@ export default function Layout() {
           {pending > 0 && <span className="rounded-full bg-pend px-2 py-0.5 text-xs font-bold">{pending}</span>}
           <LanguageSwitcher />
         </header>
+        {session?.user.role === 'recovery' && can('payments.collect') && <DutyBar />}
         <SyncBanner />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 pb-28 md:px-8 md:py-6 md:pb-10">
           <Outlet />

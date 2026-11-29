@@ -116,6 +116,8 @@ class PaymentService
             'notes' => $d['notes'] ?? null,
             'mode' => $mode,
             'is_offline' => (bool) ($d['is_offline'] ?? false),
+            'lat' => $d['lat'] ?? null,
+            'lng' => $d['lng'] ?? null,
         ]);
 
         $alloc = fn (string $type, int $amt, array $extra = []) =>

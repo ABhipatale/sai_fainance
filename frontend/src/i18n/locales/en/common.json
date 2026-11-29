@@ -141,7 +141,8 @@
     "sheet": "Khata List",
     "weekly": "Weekly View",
     "sheetShort": "List",
-    "weeklyShort": "Week"
+    "weeklyShort": "Week",
+    "live": "Live map"
   },
   "roles": {
     "admin": "Admin",

@@ -1,0 +1,61 @@
+{
+  "duty": {
+    "off": "Off duty – location is not shared",
+    "on": "On duty",
+    "since": "since",
+    "sharing": "location is being shared (while the app is open)",
+    "start": "Start duty",
+    "stop": "End duty",
+    "started": "Duty started",
+    "ended": "Duty ended – location sharing stopped",
+    "needGps": "Turn on location (GPS) and allow it to start duty"
+  },
+  "public": {
+    "ask": "Hello {{name}}, would you share your current location with us?",
+    "privacy": "Only your location at this moment is sent, once, and only if you press \"Share\". You are not tracked. You can refuse.",
+    "share": "Share my location",
+    "decline": "No, decline",
+    "thanks": "Thank you! Your location was received.",
+    "declined": "You declined. Nothing was shared.",
+    "expired": "This link was already used or has expired.",
+    "invalid": "This link is not valid.",
+    "gpsDenied": "The phone did not give a location. Turn on GPS and allow it, or decline."
+  },
+  "cust": {
+    "title": "Customer location",
+    "ask": "Request location",
+    "hint": "The customer gets a WhatsApp link. Their location at that moment is received only if they press \"Share\" themselves (link valid 24 h).",
+    "message": "Hello, please open this link and share your current location: {{link}}",
+    "sendWa": "Send on WhatsApp",
+    "copy": "Copy",
+    "copied": "Copied",
+    "save": "Save as address",
+    "applied": "Customer location saved"
+  },
+  "status": {
+    "pending": "Waiting",
+    "shared": "Received",
+    "declined": "Declined",
+    "expired": "Expired"
+  },
+  "live": {
+    "subtitle": "Recovery staff on duty – updates every 30 s",
+    "everyone": "All staff",
+    "duty": "Duty",
+    "now": "now",
+    "points": "{{count}} points",
+    "payments": "{{count}} collections",
+    "noGpsPayments": "Some collections have no location (GPS was off)",
+    "noStaff": "No recovery staff",
+    "onDuty": "On duty",
+    "offDuty": "Off duty",
+    "justNow": "just now",
+    "minAgo": "{{count}} min ago",
+    "never": "no location",
+    "today": "today",
+    "refresh": "Refresh",
+    "start": "Start",
+    "lastSeen": "Last seen",
+    "note": "Location is recorded only between \"Start duty\" and \"End duty\" while the app is open. Records older than 90 days are deleted automatically. ₹ = where a collection was taken."
+  }
+}

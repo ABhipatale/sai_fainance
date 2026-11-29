@@ -34,6 +34,8 @@ class PaymentController extends ApiController
             'mode' => 'nullable|in:auto,advance',
             'idempotency_key' => 'nullable|string|max:64',
             'is_offline' => 'boolean',
+            'lat' => 'nullable|numeric|between:-90,90',
+            'lng' => 'nullable|numeric|between:-180,180',
         ];
     }
 

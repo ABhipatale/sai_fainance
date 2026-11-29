@@ -6,6 +6,8 @@ import { ListSkeleton } from '@/components/ui'
 
 // every page is code-split so the first load stays small on mobile data
 const Login = lazy(() => import('@/pages/Login'))
+const LocationShare = lazy(() => import('@/pages/LocationShare'))
+const LiveMap = lazy(() => import('@/pages/LiveMap'))
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const Customers = lazy(() => import('@/pages/Customers'))
 const CustomerForm = lazy(() => import('@/pages/CustomerForm'))
@@ -51,6 +53,8 @@ export default function App() {
       <Suspense fallback={<div className="p-6"><ListSkeleton rows={4} /></div>}>
         <Routes>
           <Route path="/login" element={<Login />} />
+          {/* public: the customer opens this from the WhatsApp link – no login */}
+          <Route path="/l/:token" element={<LocationShare />} />
           <Route element={<Protected><Layout /></Protected>}>
             <Route index element={<Home />} />
             <Route path="customers" element={<Perm p="customers.view"><Customers /></Perm>} />
@@ -69,6 +73,7 @@ export default function App() {
             <Route path="penalties" element={<Perm p="penalties.view"><Penalties /></Perm>} />
             <Route path="cash" element={<Perm p="cash.view"><Cash /></Perm>} />
             <Route path="cash/:id" element={<Perm p="cash.view"><CashDetail /></Perm>} />
+            <Route path="live" element={<Perm p="recovery.view"><LiveMap /></Perm>} />
             <Route path="staff" element={<Perm p="recovery.view"><Staff /></Perm>} />
             <Route path="reports" element={<Perm p="reports.view"><Reports /></Perm>} />
             <Route path="reports/:key" element={<Perm p="reports.view"><Reports /></Perm>} />

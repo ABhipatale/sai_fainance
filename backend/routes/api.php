@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CashController;
 use App\Http\Controllers\Api\CustomerController;
+use App\Http\Controllers\Api\DutyController;
+use App\Http\Controllers\Api\LocationRequestController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\GuarantorController;
 use App\Http\Controllers\Api\LoanAccountController;
@@ -20,6 +22,11 @@ use Illuminate\Support\Facades\Route;
 // ---- public ---------------------------------------------------------------------------------------------
 Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::get('media', [MediaController::class, 'show'])->middleware('signed:relative')->name('media');
+// customer opens the one-time link on their own phone (no login) and decides whether to share their location
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('public/location/{token}', [LocationRequestController::class, 'publicShow'])->where('token', '[A-Za-z0-9]{20,80}');
+    Route::post('public/location/{token}', [LocationRequestController::class, 'publicSubmit'])->where('token', '[A-Za-z0-9]{20,80}');
+});
 
 // ---- authenticated (Sanctum token) ----------------------------------------------------------------------------
 Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
@@ -45,6 +52,21 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('customers/{customer}/guarantors', [GuarantorController::class, 'store'])->middleware('permission:customers.update');
     Route::match(['put', 'post'], 'guarantors/{guarantor}', [GuarantorController::class, 'update'])->middleware('permission:customers.update');
     Route::post('customers/{customer}/assign', [CustomerController::class, 'assignOne'])->middleware('permission:recovery.assign');
+
+    // customer location – only by the customer's consent through a one-time link
+    Route::get('customers/{customer}/location-requests', [LocationRequestController::class, 'index'])->middleware('permission:customers.view');
+    Route::post('customers/{customer}/location-requests', [LocationRequestController::class, 'store'])->middleware('permission:customers.update');
+    Route::post('location-requests/{locationRequest}/apply', [LocationRequestController::class, 'apply'])->middleware('permission:customers.update');
+
+    // recovery staff duty tracking (only while on duty) + live map for admin / managers
+    Route::middleware('permission:payments.collect')->group(function () {
+        Route::get('duty', [DutyController::class, 'me']);
+        Route::post('duty/start', [DutyController::class, 'start']);
+        Route::post('duty/stop', [DutyController::class, 'stop']);
+        Route::post('duty/ping', [DutyController::class, 'ping'])->middleware('throttle:20,1');
+    });
+    Route::get('staff-locations/live', [DutyController::class, 'live'])->middleware('permission:recovery.view');
+    Route::get('staff-locations/{user}/trail', [DutyController::class, 'trail'])->middleware('permission:recovery.view');
 
     // loan accounts (khata)
     Route::post('loan-accounts/preview', [LoanAccountController::class, 'preview'])->middleware('permission:loans.create');
