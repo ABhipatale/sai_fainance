@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\Expense;
 use App\Models\FinanceSetting;
 use App\Models\LoanAccount;
 use App\Models\LoanInstallment;
@@ -45,6 +46,23 @@ class SheetController extends ApiController
             $items = $items->filter(fn ($c) => str_contains(mb_strtolower(($c['customer']['name'] ?? '') . ' ' . ($c['customer']['mobile'] ?? '') . ' ' . $c['khata_no']), $s));
         }
 
+        // "collection day" view: only khata with an installment on the next collection day (today if it is that day)
+        $day = null;
+        if ($r->boolean('collection_day')) {
+            $wd = (int) FinanceSetting::get('collection_weekday', 2);
+            $date = now()->startOfDay();
+            while ($date->dayOfWeek !== $wd) {
+                $date->addDay();
+            }
+            $day = $date->toDateString();
+            $inst = LoanInstallment::whereIn('loan_account_id', $items->pluck('id'))->where('due_date', $day)->get()->keyBy('loan_account_id');
+            $items = $items->filter(fn ($c) => isset($inst[$c['id']]))->map(function ($c) use ($inst) {
+                $i = $inst[$c['id']];
+                $c['day'] = ['number' => $i->number, 'amount' => $i->expected_amount, 'left' => Money::s($i->remainingPaise()), 'paid' => $i->remainingPaise() === 0];
+                return $c;
+            })->values();
+        }
+
         // counts per colour are taken before the colour filter so the legend always shows every bucket
         $counts = $items->groupBy('tone')->map->count();
         if ($tone = $r->query('tone')) {
@@ -59,7 +77,7 @@ class SheetController extends ApiController
             'name' => mb_strtolower($c['customer']['name'] ?? ''),
             'village' => mb_strtolower($c['customer']['village'] ?? ''),
             'recent' => (string) $c['disbursement_date'],
-            default => $c['remaining_installments'],
+            default => $c['weeks_left'],
         };
         $items = $items->sort(function ($a, $b) use ($key, $dir) {
             return (($key($a) <=> $key($b)) * $dir)
@@ -84,9 +102,13 @@ class SheetController extends ApiController
             'data' => $items,
             'meta' => [
                 'total' => $items->count(), 'max_weeks' => $maxWeeks, 'status' => $status,
-                'tones' => ['green' => 0, 'yellow' => 0, 'orange' => 0, 'red' => 0, 'done' => 0] + $counts->all(),
+                'tones' => array_merge(['thakit' => 0, 'extra' => 0, 'advance' => 0, 'green' => 0, 'done' => 0], $counts->all()),
                 'pending_total' => Money::s($items->sum(fn ($c) => Money::p($c['net_due_now']))),
                 'weekly_total' => Money::s($items->sum(fn ($c) => Money::p($c['weekly_amount']))),
+                'collection_date' => $day,
+                'day_total' => $day ? Money::s($items->sum(fn ($c) => Money::p($c['day']['amount']))) : null,
+                'day_left' => $day ? Money::s($items->sum(fn ($c) => Money::p($c['day']['left']))) : null,
+                'day_paid_count' => $day ? $items->filter(fn ($c) => $c['day']['paid'])->count() : null,
             ],
         ]);
     }
@@ -96,6 +118,90 @@ class SheetController extends ApiController
     {
         $d = $d->copy()->startOfDay();
         return $d->subDays(($d->dayOfWeek - $day + 7) % 7);
+    }
+
+    /**
+     * What the cash received between $from and $to paid for. "this_week" = installments falling due in the week,
+     * "old_thakit" = installments from earlier weeks, "advance" = money ahead of the schedule.
+     */
+    private function breakdown(string $from, string $to, $customerIds, string $ws, string $we): array
+    {
+        $b = PaymentAllocation::query()
+            ->join('payments', 'payments.id', '=', 'payment_allocations.payment_id')
+            ->leftJoin('loan_installments', 'loan_installments.id', '=', 'payment_allocations.loan_installment_id')
+            ->where('payments.status', 'completed')->whereBetween('payments.payment_date', [$from, $to])
+            ->whereIn('payments.customer_id', $customerIds)
+            ->selectRaw("coalesce(sum(case when payment_allocations.type = 'installment' and loan_installments.due_date between ? and ? then payment_allocations.amount else 0 end),0) as this_week", [$ws, $we])
+            ->selectRaw("coalesce(sum(case when payment_allocations.type = 'installment' and loan_installments.due_date < ? then payment_allocations.amount else 0 end),0) as old_thakit", [$ws])
+            ->selectRaw("coalesce(sum(case when payment_allocations.type = 'advance_deposit' or (payment_allocations.type = 'installment' and loan_installments.due_date > ?) then payment_allocations.amount else 0 end),0) as advance", [$we])
+            ->selectRaw("coalesce(sum(case when payment_allocations.type = 'penalty' then payment_allocations.amount else 0 end),0) as penalty")
+            ->selectRaw("coalesce(sum(case when payment_allocations.type = 'old_khata' then payment_allocations.amount else 0 end),0) as old_khata")
+            ->first();
+        $total = Money::p(Payment::where('status', 'completed')->whereBetween('payment_date', [$from, $to])->whereIn('customer_id', $customerIds)->sum('amount'));
+        $count = Payment::where('status', 'completed')->whereBetween('payment_date', [$from, $to])->whereIn('customer_id', $customerIds)->distinct()->count('loan_account_id');
+
+        return [
+            'from' => $from, 'to' => $to, 'collected' => Money::s($total), 'khata_count' => $count,
+            'this_week' => Money::s(Money::p($b->this_week)), 'old_thakit' => Money::s(Money::p($b->old_thakit)),
+            'advance' => Money::s(Money::p($b->advance)), 'penalty' => Money::s(Money::p($b->penalty)), 'old_khata' => Money::s(Money::p($b->old_khata)),
+        ];
+    }
+
+    /** Collection day, the days after it, the week total and the cash left in hand. */
+    private function days(Carbon $start, Carbon $end, $customerIds, $u, int $loansGivenCash): array
+    {
+        $s = $start->toDateString();
+        $e = $end->toDateString();
+        $restFrom = $start->copy()->addDay()->toDateString();
+
+        // ---- collection day: who was still behind on this week's installment when the day ended
+        $paidBy = '(select coalesce(sum(pa.amount),0) from payment_allocations pa join payments p on p.id = pa.payment_id'
+            . ' where pa.loan_installment_id = loan_installments.id and p.status = ? and p.payment_date <= ?)';
+        $inst = LoanInstallment::query()
+            ->join('loan_accounts', 'loan_accounts.id', '=', 'loan_installments.loan_account_id')
+            ->whereBetween('loan_installments.due_date', [$s, $e])->whereIn('loan_accounts.customer_id', $customerIds)
+            ->selectRaw('loan_installments.loan_account_id as lid, loan_installments.expected_amount - loan_installments.waived_amount - loan_installments.advance_applied as need')
+            ->selectRaw("$paidBy as paid_by", ['completed', $s])
+            ->get()->groupBy('lid')
+            ->map(fn ($g) => max(0, $g->sum(fn ($i) => Money::p($i->need) - Money::p($i->paid_by))));
+        $day = $this->breakdown($s, $s, $customerIds, $s, $e) + [
+            'date' => $s,
+            'khata_due' => $inst->count(),
+            'khata_paid' => $inst->filter(fn ($left) => $left === 0)->count(),
+            'thakit_count' => $inst->filter(fn ($left) => $left > 0)->count(),
+            'thakit_amount' => Money::s($inst->sum()),
+        ];
+
+        // ---- the following days: late payers (थकीत वसुली) with names
+        $rest = $this->breakdown($restFrom, $e, $customerIds, $s, $e);
+        $rest['payers'] = PaymentAllocation::query()
+            ->join('payments', 'payments.id', '=', 'payment_allocations.payment_id')
+            ->join('loan_accounts', 'loan_accounts.id', '=', 'payments.loan_account_id')
+            ->join('customers', 'customers.id', '=', 'payments.customer_id')
+            ->leftJoin('loan_installments', 'loan_installments.id', '=', 'payment_allocations.loan_installment_id')
+            ->where('payments.status', 'completed')->whereBetween('payments.payment_date', [$restFrom, $e])
+            ->whereIn('payments.customer_id', $customerIds)
+            ->groupBy('payments.loan_account_id', 'loan_accounts.khata_no', 'customers.name')
+            ->selectRaw('payments.loan_account_id as id, loan_accounts.khata_no, customers.name, sum(payment_allocations.amount) as amount, max(payments.payment_date) as last_date')
+            ->selectRaw("sum(case when payment_allocations.type = 'installment' and loan_installments.due_date < payments.payment_date then payment_allocations.amount else 0 end) as thakit")
+            ->orderByDesc('last_date')->get()
+            ->map(fn ($x) => ['id' => (int) $x->id, 'khata_no' => $x->khata_no, 'name' => $x->name, 'date' => $x->last_date,
+                'amount' => Money::s(Money::p($x->amount)), 'thakit' => Money::s(Money::p($x->thakit))])->values();
+
+        $total = Money::p($day['collected']) + Money::p($rest['collected']);
+
+        // ---- cash in hand for the week: collected − loans given − expenses (owners / managers only)
+        $cash = null;
+        if (!$u->isRecovery() && $u->hasPermission('cash.view')) {
+            $exp = Money::p(Expense::whereBetween('expense_date', [$s, $e])->sum('amount'));
+            $cash = [
+                'collected' => Money::s($total), 'loans_given' => Money::s($loansGivenCash), 'expenses' => Money::s($exp),
+                'expense_count' => Expense::whereBetween('expense_date', [$s, $e])->count(),
+                'available' => Money::s($total - $loansGivenCash - $exp),
+            ];
+        }
+
+        return ['collection_day' => $day, 'rest' => $rest, 'week_total' => Money::s($total), 'cash' => $cash];
     }
 
     public function weekly(Request $r)
@@ -166,7 +272,7 @@ class SheetController extends ApiController
         // customers still owing this week first, then by weeks left (fewest first)
         $order = ['pending' => 0, 'partial' => 1, 'paid' => 2, 'none' => 3];
         $rows = $rows->sort(fn ($a, $b) => ($order[$a['week']['state']] <=> $order[$b['week']['state']])
-            ?: ($a['remaining_installments'] <=> $b['remaining_installments']) ?: ($a['id'] <=> $b['id']))->values();
+            ?: ($a['weeks_left'] <=> $b['weeks_left']) ?: ($a['id'] <=> $b['id']))->values();
 
         $all = $loans->map(fn ($l) => $inst[$l->id] ?? null)->filter();
         $dueTotal = $all->sum(fn ($i) => Money::p($i->due));
@@ -196,6 +302,7 @@ class SheetController extends ApiController
                 'loans_given_repayment' => Money::s($givenRows->sum(fn ($g) => Money::p($g['total_repayment']))),
             ],
             'loans_given' => $givenRows,
+            'days' => $this->days($start, $end, $customerIds, $u, $givenRows->sum(fn ($g) => Money::p($g['cash_given']))),
             'week' => [
                 'start' => $s, 'end' => $e, 'prev' => $start->copy()->subWeek()->toDateString(), 'next' => $start->copy()->addWeek()->toDateString(),
                 'is_current' => $this->weekStart(now(), $day)->toDateString() === $s, 'weekday' => $day,

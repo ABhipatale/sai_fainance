@@ -36,5 +36,27 @@
   "advance": "आगाऊ",
   "penalty": "दंड",
   "weeksLeft": "आठवडे बाकी",
-  "cash": "रोख शिल्लक"
+  "cash": "रोख शिल्लक",
+  "days": {
+    "collectionDay": "हप्त्याचा दिवस",
+    "thisWeek": "या आठवड्याचा हप्ता",
+    "lateThisWeek": "या आठवड्याचा (उशिरा)",
+    "oldThakit": "जुनी थकबाकी",
+    "advance": "आगाऊ",
+    "penalty": "दंड",
+    "oldKhata": "जुने खाते",
+    "dueKhata": "हप्ता असलेली खाती",
+    "paidKhata": "पूर्ण भरले",
+    "thakitAfter": "दिवसअखेर थकीत",
+    "thakitRecovery": "थकीत वसुली",
+    "whoPaid": "कोणी भरले ({{count}})",
+    "thakitPart": "थकीत",
+    "weekTotal": "आठवड्याची एकूण वसुली",
+    "available": "हाती उपलब्ध रक्कम (या आठवड्याची)",
+    "totalCollected": "एकूण वसुली (थकीत, आगाऊ, दंड सहित)",
+    "loansGiven": "खाते वाटप (दिलेले कर्ज)",
+    "expenses": "खर्च",
+    "availableShort": "उपलब्ध",
+    "negativeHint": "या आठवड्यात वसुलीपेक्षा जास्त कर्ज/खर्च दिला – फरक मागील शिल्लकेतून गेला."
+  }
 }

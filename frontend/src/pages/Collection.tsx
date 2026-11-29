@@ -12,7 +12,8 @@ import CommentSheet from '@/components/CommentSheet'
 import CollectSheet, { type CollectMode } from '@/components/CollectSheet'
 import { ContactButtons, loanStatus, statusBorder, useDebounced, type LoanCard } from '@/components/FlowParts'
 
-const FILTERS = ['all', 'pending', 'overdue', 'partial', 'advance'] as const
+// 'pending' = every khata with an unpaid due (today's + older) – shown as one "थकीत खाते" chip
+const FILTERS = ['all', 'pending', 'partial', 'advance'] as const
 
 export default function Collection() {
   const { t } = useTranslation()

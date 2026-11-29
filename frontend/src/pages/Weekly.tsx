@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth'
 import { fdate, num } from '@/lib/format'
 import { Button, Card, EmptyState, ErrorState, ListSkeleton, Money, PageHeader, SearchInput, cn } from '@/components/ui'
 import CommentSheet from '@/components/CommentSheet'
+import WeekDays, { type WeekDaysData } from '@/components/WeekDays'
 import { OpeningSheet } from '@/pages/Dashboard'
 import CollectSheet from '@/components/CollectSheet'
 import { TONE_STYLE, useDebounced, type LoanCard } from '@/components/FlowParts'
@@ -48,7 +49,7 @@ export default function Weekly() {
   // the report carries summary / week / loans_given next to `data`, so read the whole response body
   const raw = useQuery({
     queryKey: ['weekly', params],
-    queryFn: async () => (await getPage<any>('/weekly-report', params)) as unknown as { data: any[]; summary: any; loans_given: any[]; week: any },
+    queryFn: async () => (await getPage<any>('/weekly-report', params)) as unknown as { data: any[]; summary: any; loans_given: any[]; week: any; days?: WeekDaysData },
     placeholderData: keepPreviousData,
   })
   const d = raw.data
@@ -92,6 +93,8 @@ export default function Weekly() {
             <Stat label={t('weekly.advanceIn')} tone="text-adv"><Money v={S.advance_deposited} /></Stat>
             <Stat label={t('weekly.penaltyIn')}><Money v={S.penalty_collected} /></Stat>
           </div>
+
+          {d?.days && W && <WeekDays d={d.days} weekday={W.weekday} />}
 
           {/* loans given – the owner's Monday figure */}
           <Card className="mt-3 border-l-4 border-l-navy-800 p-3">
@@ -185,7 +188,7 @@ export default function Weekly() {
                 <div><div className="text-[10px] uppercase text-slate-500">{t('weekly.stillPending')}</div><b className={cn('tabular-nums', num(w.remaining) > 0 && 'text-over')}><Money v={w.remaining} /></b></div>
                 <div><div className="text-[10px] uppercase text-slate-500">{t('weekly.advance')}</div><b className={cn('tabular-nums', num(c.advance_balance) > 0 && 'text-adv')}><Money v={c.advance_balance} /></b></div>
                 <div><div className="text-[10px] uppercase text-slate-500">{t('weekly.penalty')}</div><b className={cn('tabular-nums', num(c.penalty_outstanding) > 0 && 'text-pend')}><Money v={c.penalty_outstanding} /></b></div>
-                <div><div className="text-[10px] uppercase text-slate-500">{t('weekly.weeksLeft')}</div><b className="tabular-nums">{c.remaining_installments} <span className="font-normal text-slate-400">· <Money v={c.total_outstanding} /></span></b></div>
+                <div><div className="text-[10px] uppercase text-slate-500">{t('weekly.weeksLeft')}</div><b className="tabular-nums">{c.weeks_left} <span className="font-normal text-slate-400">· <Money v={c.total_outstanding} /></span></b></div>
               </div>
             </Card>
           )

@@ -13,7 +13,7 @@
   "partialPayments": "Partial payments",
   "filters": {
     "all": "All",
-    "pending": "Pending",
+    "pending": "Overdue khata",
     "overdue": "Overdue",
     "partial": "Partial",
     "advance": "Advance"

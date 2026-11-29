@@ -13,7 +13,7 @@
   "partialPayments": "अंशतः भरणा",
   "filters": {
     "all": "सर्व",
-    "pending": "प्रलंबित",
+    "pending": "थकीत खाते",
     "overdue": "थकीत",
     "partial": "अंशतः",
     "advance": "आगाऊ"

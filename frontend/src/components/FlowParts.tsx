@@ -13,15 +13,15 @@ export function useDebounced<T>(value: T, ms = 300): T {
   return v
 }
 
-export type Tone4 = 'green' | 'yellow' | 'orange' | 'red' | 'done'
+export type Tone4 = 'thakit' | 'extra' | 'advance' | 'green' | 'done'
 
-/** Colour coding of a khata by how many weeks the customer is behind. */
-export const TONE_STYLE: Record<Tone4, { bar: string; dot: string; chip: string; text: string }> = {
-  green: { bar: 'border-l-green-500', dot: 'bg-green-500', chip: 'bg-green-50 text-green-700 ring-green-200', text: 'text-green-700' },
-  yellow: { bar: 'border-l-yellow-400', dot: 'bg-yellow-400', chip: 'bg-yellow-50 text-yellow-800 ring-yellow-300', text: 'text-yellow-700' },
-  orange: { bar: 'border-l-orange-500', dot: 'bg-orange-500', chip: 'bg-orange-50 text-orange-700 ring-orange-200', text: 'text-orange-700' },
-  red: { bar: 'border-l-red-600', dot: 'bg-red-600', chip: 'bg-red-50 text-red-700 ring-red-200', text: 'text-red-700' },
-  done: { bar: 'border-l-slate-300', dot: 'bg-slate-400', chip: 'bg-slate-100 text-slate-600 ring-slate-200', text: 'text-slate-500' },
+/** Colour coding of a khata: थकीत yellow · आगाऊ pink · मुदत संपली (extra) red · on time green. */
+export const TONE_STYLE: Record<Tone4, { bar: string; dot: string; chip: string; text: string; row: string }> = {
+  thakit: { bar: 'border-l-yellow-400', dot: 'bg-yellow-400', chip: 'bg-yellow-50 text-yellow-800 ring-yellow-300', text: 'text-yellow-700', row: 'bg-yellow-50' },
+  extra: { bar: 'border-l-red-600', dot: 'bg-red-600', chip: 'bg-red-50 text-red-700 ring-red-200', text: 'text-red-700', row: 'bg-red-50' },
+  advance: { bar: 'border-l-pink-500', dot: 'bg-pink-500', chip: 'bg-pink-50 text-pink-700 ring-pink-200', text: 'text-pink-700', row: 'bg-pink-50' },
+  green: { bar: 'border-l-green-500', dot: 'bg-green-500', chip: 'bg-green-50 text-green-700 ring-green-200', text: 'text-green-700', row: 'bg-white' },
+  done: { bar: 'border-l-slate-300', dot: 'bg-slate-400', chip: 'bg-slate-100 text-slate-600 ring-slate-200', text: 'text-slate-500', row: 'bg-white' },
 }
 
 export interface LoanCard {
@@ -44,6 +44,7 @@ export interface LoanCard {
   total_outstanding: string
   payable_now: string
   pending_weeks: number
+  weeks_left: number
   comment_count: number
   last_comment: string | null
   last_comment_at: string | null

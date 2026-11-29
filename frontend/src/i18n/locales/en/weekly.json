@@ -36,5 +36,27 @@
   "advance": "Advance",
   "penalty": "Penalty",
   "weeksLeft": "Weeks left",
-  "cash": "Cash balance"
+  "cash": "Cash balance",
+  "days": {
+    "collectionDay": "Collection day",
+    "thisWeek": "This week's installment",
+    "lateThisWeek": "This week's (late)",
+    "oldThakit": "Old dues",
+    "advance": "Advance",
+    "penalty": "Penalty",
+    "oldKhata": "Old khata",
+    "dueKhata": "Khata due",
+    "paidKhata": "Paid in full",
+    "thakitAfter": "Still due at day end",
+    "thakitRecovery": "Late collection",
+    "whoPaid": "Who paid ({{count}})",
+    "thakitPart": "late",
+    "weekTotal": "Week's total collection",
+    "available": "Cash available (this week)",
+    "totalCollected": "Total collected (incl. dues, advance, penalty)",
+    "loansGiven": "Loans given (khata)",
+    "expenses": "Expenses",
+    "availableShort": "Available",
+    "negativeHint": "More was lent/spent than collected this week – the difference came from earlier cash."
+  }
 }

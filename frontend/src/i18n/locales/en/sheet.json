@@ -5,9 +5,9 @@
   "listView": "List",
   "gridView": "All weeks (grid)",
   "tone": {
-    "red": "3+ weeks",
-    "orange": "2 weeks",
-    "yellow": "1 week",
+    "thakit": "Overdue",
+    "extra": "Term over",
+    "advance": "Advance",
     "green": "On time"
   },
   "sortRemaining": "Fewest weeks left first",
@@ -41,5 +41,13 @@
   "selectAll": "Select all",
   "clear": "Clear",
   "cancel": "Close",
-  "assignedTo": "Recovery"
+  "assignedTo": "Recovery",
+  "groupLeft": "{{count}} weeks left",
+  "groupDone": "Term over – still owing",
+  "groupLeft_one": "1 week left",
+  "groupLeft_other": "{{count}} weeks left",
+  "dayTitle": "khata with an installment",
+  "dayTotal": "Total installment",
+  "dayPaid": "Paid",
+  "dayLeft": "Left"
 }

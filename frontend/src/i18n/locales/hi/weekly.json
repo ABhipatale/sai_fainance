@@ -36,5 +36,27 @@
   "advance": "अग्रिम",
   "penalty": "दंड",
   "weeksLeft": "सप्ताह बाकी",
-  "cash": "नकद शेष"
+  "cash": "नकद शेष",
+  "days": {
+    "collectionDay": "किस्त का दिन",
+    "thisWeek": "इस सप्ताह की किस्त",
+    "lateThisWeek": "इस सप्ताह की (देर से)",
+    "oldThakit": "पुराना बकाया",
+    "advance": "अग्रिम",
+    "penalty": "दंड",
+    "oldKhata": "पुराना खाता",
+    "dueKhata": "किस्त वाले खाते",
+    "paidKhata": "पूरा भरा",
+    "thakitAfter": "दिन के अंत में बकाया",
+    "thakitRecovery": "बकाया वसूली",
+    "whoPaid": "किसने भरा ({{count}})",
+    "thakitPart": "बकाया",
+    "weekTotal": "सप्ताह की कुल वसूली",
+    "available": "हाथ में उपलब्ध राशि (इस सप्ताह)",
+    "totalCollected": "कुल वसूली (बकाया, अग्रिम, दंड सहित)",
+    "loansGiven": "खाता वितरण (दिया कर्ज)",
+    "expenses": "खर्च",
+    "availableShort": "उपलब्ध",
+    "negativeHint": "इस सप्ताह वसूली से ज़्यादा कर्ज/खर्च दिया – अंतर पिछली शेष राशि से गया।"
+  }
 }

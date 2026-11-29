@@ -5,9 +5,9 @@
   "listView": "सूची",
   "gridView": "सभी सप्ताह (ग्रिड)",
   "tone": {
-    "red": "३+ सप्ताह",
-    "orange": "२ सप्ताह",
-    "yellow": "१ सप्ताह",
+    "thakit": "बकाया",
+    "extra": "अवधि खत्म",
+    "advance": "अग्रिम",
     "green": "समय पर"
   },
   "sortRemaining": "कम सप्ताह बाकी ऊपर",
@@ -41,5 +41,11 @@
   "selectAll": "सभी चुनें",
   "clear": "रद्द करें",
   "cancel": "बंद करें",
-  "assignedTo": "वसूली"
+  "assignedTo": "वसूली",
+  "groupLeft": "{{count}} सप्ताह बाकी",
+  "groupDone": "अवधि खत्म – अभी भी बाकी",
+  "dayTitle": "किस्त वाले खाते",
+  "dayTotal": "कुल किस्त",
+  "dayPaid": "भरे",
+  "dayLeft": "बाकी"
 }

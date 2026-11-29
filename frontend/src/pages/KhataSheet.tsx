@@ -1,20 +1,20 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownUp, Banknote, Check, Grid3x3, List, UserCheck } from 'lucide-react'
+import { ArrowDownUp, Banknote, CalendarCheck, Check, Grid3x3, List, UserCheck } from 'lucide-react'
 import { get, getPage, post } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { num } from '@/lib/format'
+import { fdate, money, num } from '@/lib/format'
 import { useToast } from '@/lib/toast'
 import { Button, Card, EmptyState, ErrorState, ListSkeleton, Money, PageHeader, SearchInput, Segmented, Select, StickyBar, cn, errMsg } from '@/components/ui'
 import CollectSheet from '@/components/CollectSheet'
 import { TONE_STYLE, useDebounced, type LoanCard, type Tone4 } from '@/components/FlowParts'
 
 interface Week { n: number; due: string; status: string; expected: string; paid: string }
-type Row = LoanCard & { weeks?: Week[] }
+type Row = LoanCard & { weeks?: Week[]; day?: { number: number; amount: string; left: string; paid: boolean } }
 
-const TONES: Tone4[] = ['red', 'orange', 'yellow', 'green']
+const TONES: Tone4[] = ['thakit', 'extra', 'advance', 'green']
 
 /** One cell of the week-by-week grid (the Excel sheet): ✓ paid · ½ partly paid · red = missed · grey = still to come. */
 function Cell({ w }: { w: Week }) {
@@ -30,7 +30,10 @@ function Cell({ w }: { w: Week }) {
 export default function KhataSheet() {
   const { t } = useTranslation()
   const nav = useNavigate()
-  const { can } = useAuth()
+  const { can, session } = useAuth()
+  // the collection-day button is named after the weekday set in Settings (Tuesday by default)
+  const dayName = (t('weekdays', { returnObjects: true }) as unknown as string[])[session?.config.collection_weekday ?? 2]
+  const [dayOnly, setDayOnly] = useState(false)
   const [q, setQ] = useState('')
   const dq = useDebounced(q.trim(), 300)
   const [tone, setTone] = useState<Tone4 | ''>('')
@@ -48,12 +51,23 @@ export default function KhataSheet() {
   const [target, setTarget] = useState('')
   const staff = useQuery({ queryKey: ['users', 'recovery'], queryFn: () => get<any[]>('/users', { role: 'recovery' }), enabled: canAssign })
 
-  const params = { status, recovery_user_id: staffFilter || undefined, q: dq || undefined, tone: tone || undefined, sort, dir, grid: grid ? 1 : undefined }
+  const params = { status, collection_day: dayOnly && status === 'active' ? 1 : undefined, recovery_user_id: staffFilter || undefined, q: dq || undefined, tone: tone || undefined, sort, dir, grid: grid ? 1 : undefined }
   const list = useQuery({ queryKey: ['sheet', params], queryFn: () => getPage<Row>('/khata-sheet', params), placeholderData: keepPreviousData })
   const rows = list.data?.data ?? []
   const meta = list.data?.meta
   const tones: Record<string, number> = meta?.tones ?? {}
   const cols = Math.max(meta?.max_weeks ?? 0, 1)
+  // when sorted by weeks left, rows with the same number of weeks left form one block with its own header
+  const grouped = sort === 'remaining'
+  const groupStats = (() => {
+    const m = new Map<number, { count: number; weekly: number; due: number; pending: number; ids: number[] }>()
+    for (const c of rows) {
+      const g = m.get(c.weeks_left) ?? { count: 0, weekly: 0, due: 0, pending: 0, ids: [] }
+      g.count++; g.weekly += num(c.weekly_amount); g.due += num(c.total_outstanding); g.pending += num(c.net_due_now); g.ids.push(c.id)
+      m.set(c.weeks_left, g)
+    }
+    return m
+  })()
   const canCollect = can('payments.collect') && status === 'active' && !selecting
   const allSelected = rows.length > 0 && rows.every((c) => sel.has(c.id))
   const toggle = (id: number) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
@@ -98,6 +112,10 @@ export default function KhataSheet() {
       {status === 'active' && (
         <div className="-mx-4 mt-3 overflow-x-auto px-4 md:mx-0 md:px-0">
           <div className="flex min-w-max gap-2">
+            <button onClick={() => setDayOnly((v) => !v)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold', dayOnly ? 'bg-green-700 text-white' : 'bg-white text-green-800 ring-1 ring-green-300')}>
+              <CalendarCheck className="h-4 w-4" />{dayName}
+            </button>
+            <span className="mx-0.5 w-px self-stretch bg-slate-200" />
             <button onClick={() => setTone('')} className={cn('h-9 rounded-full px-3.5 text-sm font-semibold', tone === '' ? 'bg-navy-800 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200')}>{t('all')}</button>
             {TONES.map((k) => (
               <button key={k} onClick={() => setTone(tone === k ? '' : k)} className={cn('inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-semibold ring-1 ring-inset', TONE_STYLE[k].chip, tone === k && 'ring-2 ring-navy-800')}>
@@ -106,6 +124,16 @@ export default function KhataSheet() {
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {dayOnly && meta?.collection_date && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-green-50 px-3 py-2 text-sm ring-1 ring-green-200">
+          <b className="text-green-900">{dayName} {fdate(meta.collection_date)} – {t('sheet.dayTitle')}</b>
+          <span className="text-green-900">{meta.total} {t('sheet.khataCount')}</span>
+          <span className="text-green-900">{t('sheet.dayTotal')} <b className="tabular-nums">{money(meta.day_total)}</b></span>
+          <span className="text-green-800">{t('sheet.dayPaid')} <b>{meta.day_paid_count}</b></span>
+          <span className="ml-auto text-orange-700">{t('sheet.dayLeft')} <b className="tabular-nums">{money(meta.day_left)}</b></span>
         </div>
       )}
 
@@ -158,29 +186,58 @@ export default function KhataSheet() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((c) => {
+                {rows.map((c, idx) => {
                   const st = TONE_STYLE[c.tone] ?? TONE_STYLE.green
                   const go = () => nav(can('loans.view') ? `/khata/${c.id}` : `/customers/${c.customer_id}`)
+                  const newGroup = grouped && (idx === 0 || rows[idx - 1].weeks_left !== c.weeks_left)
+                  const g = groupStats.get(c.weeks_left)!
+                  const span = (selecting ? 1 : 0) + 1 + (grid ? cols + 1 : 6) + (canCollect ? 1 : 0)
+                  const gAll = g.ids.every((id) => sel.has(id))
                   return (
-                    <tr key={c.id} className={cn('active:bg-slate-50', sel.has(c.id) && 'bg-navy-50/60')}>
+                    <Fragment key={c.id}>
+                    {newGroup && (
+                      <tr className="bg-slate-100/80">
+                        <td colSpan={span} className="px-3 py-0">
+                          <div className="flex items-center gap-x-2 overflow-hidden whitespace-nowrap text-[10px] leading-[18px] text-slate-500">
+                            {selecting && (
+                              <input type="checkbox" className="h-3.5 w-3.5" checked={gAll} aria-label={t('sheet.selectAll')}
+                                onChange={() => setSel((p) => { const n = new Set(p); g.ids.forEach((id) => (gAll ? n.delete(id) : n.add(id))); return n })} />
+                            )}
+                            <span className="font-bold uppercase tracking-wide text-navy-800">{c.weeks_left === 0 ? t('sheet.groupDone') : t('sheet.groupLeft', { count: c.weeks_left })}</span>
+                            <span>· {g.count} {t('sheet.khataCount')}</span>
+                            <span className="hidden sm:inline">· {t('sheet.weekly')} <b className="tabular-nums text-slate-700">{money(g.weekly)}</b></span>
+                            {g.pending > 0 && <span className="text-pend">{t('sheet.pending')} <b className="tabular-nums">{money(g.pending)}</b></span>}
+                            <span className="ml-auto">{t('sheet.outstanding')} <b className="tabular-nums text-slate-700">{money(g.due)}</b></span>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    <tr className={cn(st.row, 'active:brightness-95', sel.has(c.id) && '!bg-navy-50/60')}>
                       {selecting && <td className="w-10 py-2 pl-3"><input type="checkbox" className="h-5 w-5" checked={sel.has(c.id)} onChange={() => toggle(c.id)} /></td>}
-                      <td className={cn('sticky left-0 z-10 cursor-pointer whitespace-nowrap border-l-4 bg-white py-2 pl-2 pr-2', sel.has(c.id) && '!bg-navy-50', st.bar)} onClick={selecting ? () => toggle(c.id) : go}>
-                        <div className="max-w-[9.5rem] truncate font-semibold leading-tight text-navy-900 sm:max-w-[16rem]">{c.customer?.name}</div>
+                      <td className={cn('sticky left-0 z-10 cursor-pointer whitespace-nowrap border-l-4 py-2 pl-2 pr-2', st.row, sel.has(c.id) && '!bg-navy-50', st.bar)} onClick={selecting ? () => toggle(c.id) : go}>
+                        <div className="flex max-w-[9.5rem] items-center gap-1.5 sm:max-w-[16rem]">
+                          <span className="truncate font-semibold leading-tight text-navy-900">{c.customer?.name}</span>
+                          {c.day && (
+                            <span className={cn('shrink-0 rounded px-1 text-[10px] font-bold', c.day.paid ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800')}>
+                              {c.day.paid ? `✓ #${c.day.number}` : `#${c.day.number} ${money(c.day.left)}`}
+                            </span>
+                          )}
+                        </div>
                         <div className="max-w-[9.5rem] truncate text-[11px] leading-tight text-slate-500 sm:max-w-[16rem]">{c.khata_no}{c.customer?.village ? ` · ${c.customer.village}` : ''}{canAssign ? ` · ${c.customer?.recovery_name ?? '—'}` : ''}</div>
                       </td>
                       {grid ? (
                         <>
                           {Array.from({ length: cols }, (_, i) => <td key={i} className="px-1 py-1.5">{c.weeks?.[i] ? <Cell w={c.weeks[i]} /> : null}</td>)}
-                          <td className={cn('whitespace-nowrap px-2 py-2 text-right font-bold tabular-nums', num(c.net_due_now) > 0 ? st.text : 'text-slate-300')}>{num(c.net_due_now) > 0 ? <Money v={c.net_due_now} /> : '—'}</td>
+                          <td className={cn('whitespace-nowrap px-2 py-2 text-right font-bold tabular-nums', num(c.net_due_now) > 0 ? TONE_STYLE.thakit.text : 'text-slate-300')}>{num(c.net_due_now) > 0 ? <Money v={c.net_due_now} /> : '—'}</td>
                         </>
                       ) : (
                         <>
                           <td className="px-2 py-2 text-center font-bold tabular-nums text-ok">{c.paid_installments}<span className="font-normal text-slate-400">/{c.installments_count}</span></td>
-                          <td className="px-2 py-2 text-center font-bold tabular-nums text-navy-800">{c.remaining_installments}</td>
+                          <td className="px-2 py-2 text-center font-bold tabular-nums text-navy-800">{c.weeks_left}</td>
                           <td className="hidden whitespace-nowrap px-2 py-2 text-right tabular-nums sm:table-cell"><Money v={c.weekly_amount} /></td>
                           <td className="whitespace-nowrap px-2 py-2 text-right">
                             {num(c.net_due_now) > 0 ? (
-                              <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ring-1 ring-inset', st.chip)}>
+                              <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ring-1 ring-inset', TONE_STYLE.thakit.chip)}>
                                 <Money v={c.net_due_now} /> <span className="font-medium">· {c.pending_weeks}{t('sheet.wk')}</span>
                               </span>
                             ) : <span className="text-slate-300">—</span>}
@@ -195,6 +252,7 @@ export default function KhataSheet() {
                         </td>
                       )}
                     </tr>
+                    </Fragment>
                   )
                 })}
               </tbody>

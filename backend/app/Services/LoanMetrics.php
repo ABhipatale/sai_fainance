@@ -30,6 +30,8 @@ class LoanMetrics
             ->selectRaw("(select coalesce(sum($rem),0) $inst) as m_inst_remaining")
             ->selectRaw("(select count(*) $inst and $rem > 0) as m_rem_count")
             ->selectRaw("(select count(*) $inst and $rem <= 0) as m_paid_count")
+            // weeks left on the calendar (today's installment included) – counts down every week, paid or not
+            ->selectRaw("(select count(*) $inst and li.due_date >= ?) as m_weeks_left", [$today])
             ->selectRaw("(select coalesce(sum($rem),0) $inst and li.due_date <= ?) as m_due_now", [$today])
             ->selectRaw("(select coalesce(sum($rem),0) $inst and li.due_date < ?) as m_overdue", [$today])
             ->selectRaw("(select coalesce(sum($rem),0) $inst and li.due_date = ?) as m_today_due", [$today])
@@ -79,26 +81,31 @@ class LoanMetrics
             'last_comment' => $r->m_last_comment,
             'last_comment_at' => $r->m_last_comment_at,
             'pending_weeks' => $pendingWeeks,
-            'tone' => self::tone($pendingWeeks, (int) $r->m_rem_count, $r->status ?? 'active'),
+            'weeks_left' => (int) $r->m_weeks_left,
+            'tone' => self::tone($pendingWeeks, (int) $r->m_rem_count, $r->status ?? 'active', (int) $r->m_weeks_left, $advance),
             'next_due_date' => $r->m_next_due,
             'can_close' => $instRemaining === 0 && $penalty === 0 && $oldRemaining === 0,
         ];
     }
 
     /**
-     * Colour of a khata in lists: green = up to date, yellow = 1 week behind, orange = 2 weeks, red = 3+ weeks.
-     * A finished khata is 'done'.
+     * Colour of a khata in lists:
+     *   extra   (blue)   – the schedule is over but the khata still owes money (running past its weeks)
+     *   thakit  (yellow) – behind on one or more weeks
+     *   advance (pink)   – paid ahead of the schedule
+     *   green            – up to date
+     *   done             – fully paid / closed
      */
-    public static function tone(int $pendingWeeks, int $remainingInstallments, string $status = 'active'): string
+    public static function tone(int $pendingWeeks, int $remainingInstallments, string $status = 'active', int $weeksLeft = 1, int $advance = 0): string
     {
         if ($status === 'closed' || $remainingInstallments === 0) {
             return 'done';
         }
         return match (true) {
-            $pendingWeeks <= 0 => 'green',
-            $pendingWeeks === 1 => 'yellow',
-            $pendingWeeks === 2 => 'orange',
-            default => 'red',
+            $weeksLeft === 0 => 'extra',
+            $pendingWeeks > 0 => 'thakit',
+            $advance > 0 => 'advance',
+            default => 'green',
         };
     }
 }

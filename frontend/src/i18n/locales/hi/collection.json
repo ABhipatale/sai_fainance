@@ -13,7 +13,7 @@
   "partialPayments": "आंशिक भुगतान",
   "filters": {
     "all": "सभी",
-    "pending": "लंबित",
+    "pending": "बकाया खाते",
     "overdue": "बकाया",
     "partial": "आंशिक",
     "advance": "अग्रिम"

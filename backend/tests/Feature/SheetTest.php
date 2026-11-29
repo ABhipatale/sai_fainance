@@ -48,8 +48,9 @@ class SheetTest extends FinanceTestCase
         $res = $this->actingAsToken($this->admin)->getJson('/api/khata-sheet?grid=1')->assertOk();
         $rows = $res->json('data');
         $this->assertSame(['Old', 'New'], array_map(fn ($r) => $r['customer']['name'], $rows));
-        $this->assertSame('green', $rows[0]['tone']);  // Old: advance covers the 3 due weeks → up to date
-        $this->assertSame('red', $rows[1]['tone']);    // New: nothing paid, 3 weeks due
+        $this->assertSame('advance', $rows[0]['tone']); // Old: paid ahead, the 3 due weeks are covered
+        $this->assertSame('thakit', $rows[1]['tone']);  // New: nothing paid, 3 weeks due
+        $this->assertSame(3, $rows[1]['pending_weeks']);
         $this->assertCount(10, $rows[0]['weeks']);
         $this->assertSame(10, $res->json('meta.max_weeks'));
     }
@@ -129,5 +130,82 @@ class SheetTest extends FinanceTestCase
         $row = $this->actingAsToken($this->recovery)->getJson('/api/collection/today?filter=all')->assertOk()->json('data.0');
         $this->assertSame('Will pay next week', $row['last_comment']);
         $this->assertSame(1, $row['comment_count']);
+    }
+
+    public function test_weekly_view_splits_collection_day_late_days_week_total_and_cash_in_hand(): void
+    {
+        // week = Tue 2026-11-10 → Mon 2026-11-16, ₹10,000 weekly each
+        $a = $this->loan($this->customer('A'));
+        $b = $this->loan($this->customer('B'));
+        $c = $this->loan($this->customer('C'));
+
+        $this->pay($a, 10000);                              // Tuesday – full
+        $this->pay($b, 4000);                               // Tuesday – part
+
+        Carbon::setTestNow('2026-11-12 11:00:00');          // Wednesday – C pays late (थकीत वसुली)
+        $this->pay($c, 10000);
+        Carbon::setTestNow('2026-11-13 11:00:00');
+        \App\Models\Expense::create(['cash_location_id' => $this->office->id, 'amount' => 500, 'expense_date' => '2026-11-13', 'category' => 'fuel', 'created_by' => $this->admin->id]);
+        Carbon::setTestNow('2026-11-14 11:00:00');          // Saturday – a new loan handed out (₹80,000 cash)
+        $this->loan($this->customer('D'), ['disbursement_date' => '2026-11-14']);
+
+        Carbon::setTestNow('2026-11-16 18:00:00');          // Monday evening
+        $d = $this->actingAsToken($this->admin)->getJson('/api/weekly-report?week_start=2026-11-10')->assertOk()->json('days');
+
+        $tue = $d['collection_day'];
+        $this->assertSame('14000.00', $tue['collected']);
+        $this->assertSame('14000.00', $tue['this_week']);
+        $this->assertSame([3, 1, 2], [$tue['khata_due'], $tue['khata_paid'], $tue['thakit_count']]);
+        $this->assertSame('16000.00', $tue['thakit_amount']);  // B 6,000 + C 10,000 still owed when Tuesday ended
+
+        $rest = $d['rest'];
+        $this->assertSame(['2026-11-11', '2026-11-16'], [$rest['from'], $rest['to']]);
+        $this->assertSame('10000.00', $rest['collected']);
+        $this->assertSame('C', $rest['payers'][0]['name']);
+        $this->assertSame('10000.00', $rest['payers'][0]['thakit']);
+
+        $this->assertSame('24000.00', $d['week_total']);
+        $this->assertSame(['24000.00', '80000.00', '500.00', '-56500.00'], [$d['cash']['collected'], $d['cash']['loans_given'], $d['cash']['expenses'], $d['cash']['available']]);
+
+        // recovery staff get the collection figures but not the company's cash position
+        $this->assertNull($this->actingAsToken($this->recovery)->getJson('/api/weekly-report?week_start=2026-11-10')->assertOk()->json('days.cash'));
+    }
+
+    public function test_weeks_left_counts_down_by_calendar_even_when_nothing_is_paid(): void
+    {
+        $loan = $this->loan($this->customer('Late'));           // 10 weeks, first due Tue 2026-11-10
+        $card = fn () => $this->actingAsToken($this->admin)->getJson('/api/khata-sheet')->assertOk()->json('data.0');
+
+        $this->assertSame(10, $card()['weeks_left']);
+        Carbon::setTestNow('2026-12-01 10:00:00');              // 3 weeks later, nothing paid
+        $c = $card();
+        $this->assertSame([7, 4, 'thakit'], [$c['weeks_left'], $c['pending_weeks'], $c['tone']]);
+        $this->assertSame(10, $c['remaining_installments']);    // still owes all ten
+
+        Carbon::setTestNow('2027-02-02 10:00:00');              // ~3 months later: schedule over, still owing
+        $c = $card();
+        $this->assertSame([0, 10, 'extra'], [$c['weeks_left'], $c['pending_weeks'], $c['tone']]);
+        $this->assertSame(1, $this->actingAsToken($this->admin)->getJson('/api/khata-sheet')->json('meta.tones.extra'));
+    }
+
+    public function test_collection_day_button_lists_only_khata_with_an_installment_that_day(): void
+    {
+        $due = $this->loan($this->customer('Due'));                                   // weekly from Tue 2026-11-10
+        $this->loan($this->customer('Later'), ['first_installment_date' => '2026-11-24']);  // first hafta two weeks later
+        $this->pay($due, 10000);
+
+        // Tuesday itself → today's list
+        $res = $this->actingAsToken($this->admin)->getJson('/api/khata-sheet?collection_day=1')->assertOk();
+        $this->assertSame(['Due'], array_map(fn ($r) => $r['customer']['name'], $res->json('data')));
+        $this->assertSame('2026-11-10', $res->json('meta.collection_date'));
+        $this->assertTrue($res->json('data.0.day.paid'));
+        $this->assertSame([1, '10000.00', '0.00'], [$res->json('meta.day_paid_count'), $res->json('meta.day_total'), $res->json('meta.day_left')]);
+
+        // any other day → the coming Tuesday
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        $res = $this->actingAsToken($this->admin)->getJson('/api/khata-sheet?collection_day=1')->assertOk();
+        $this->assertSame('2026-11-24', $res->json('meta.collection_date'));
+        $this->assertCount(2, $res->json('data'));
+        $this->assertSame('20000.00', $res->json('meta.day_left'));
     }
 }

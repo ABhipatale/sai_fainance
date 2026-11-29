@@ -5,9 +5,9 @@
   "listView": "यादी",
   "gridView": "सर्व आठवडे (ग्रीड)",
   "tone": {
-    "red": "३+ आठवडे",
-    "orange": "२ आठवडे",
-    "yellow": "१ आठवडा",
+    "thakit": "थकीत",
+    "extra": "मुदत संपली",
+    "advance": "आगाऊ",
     "green": "वेळेवर"
   },
   "sortRemaining": "कमी आठवडे बाकी वर",
@@ -41,5 +41,11 @@
   "selectAll": "सर्व निवडा",
   "clear": "रद्द करा",
   "cancel": "बंद करा",
-  "assignedTo": "वसुली"
+  "assignedTo": "वसुली",
+  "groupLeft": "{{count}} आठवडे बाकी",
+  "groupDone": "मुदत संपली – अजून येणे बाकी",
+  "dayTitle": "हप्ता असलेली खाती",
+  "dayTotal": "एकूण हप्ता",
+  "dayPaid": "भरले",
+  "dayLeft": "बाकी"
 }

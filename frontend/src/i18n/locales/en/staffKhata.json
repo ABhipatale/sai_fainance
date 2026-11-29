@@ -1,0 +1,13 @@
+{
+  "button": "Collection",
+  "title": "Collection list",
+  "khata": "Khata",
+  "thakitKhata": "Overdue khata",
+  "outstanding": "Total due",
+  "all": "All khata",
+  "noThakit": "No overdue khata",
+  "empty": "No khata for this person",
+  "weeksThakit": "{{count}} wk overdue",
+  "since": "since",
+  "onTime": "On time"
+}

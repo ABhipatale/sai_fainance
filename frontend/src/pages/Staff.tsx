@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, Check, Phone, Plus, UserCheck, UserX } from 'lucide-react'
+import { Camera, Check, ListChecks, Phone, Plus, UserCheck, UserX } from 'lucide-react'
 import { get, getPage, post, postForm } from '@/lib/api'
 import { compressImage, money, telUrl, strongPassword } from '@/lib/format'
 import { useAuth } from '@/lib/auth'
 import { useToast } from '@/lib/toast'
+import StaffKhataSheet from '@/components/StaffKhataSheet'
 import {
   Avatar, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, ListSkeleton, Money, PageHeader, SearchInput, SearchSelect, Segmented, Select, Sheet, StatusBadge, cn, errMsg, Row,
 } from '@/components/ui'
@@ -21,6 +22,7 @@ export default function Staff() {
   const [perf, setPerf] = useState<any | null>(null)
   const [assign, setAssign] = useState<any | null>(null)
   const [toggle, setToggle] = useState<any | null>(null)
+  const [khata, setKhata] = useState<any | null>(null)
 
   const q = useQuery({ queryKey: ['users', role], queryFn: () => get<any[]>('/users', { role }) })
   const canManage = role === 'recovery' ? can('recovery.manage') : role === 'manager' ? can('managers.manage') : can('users.manage')
@@ -66,6 +68,9 @@ export default function Staff() {
                     <Phone className="h-4 w-4" />
                   </a>
                 )}
+                {u.role === 'recovery' && can('payments.view') && (
+                  <Button size="sm" className="flex-1" icon={<ListChecks className="h-4 w-4" />} onClick={(e) => { e.stopPropagation(); setKhata(u) }}>{t('staffKhata.button')}</Button>
+                )}
                 {canManage && (
                   <Button size="sm" variant="secondary" className="flex-1" onClick={(e) => { e.stopPropagation(); setForm(u) }}>{t('edit')}</Button>
                 )}
@@ -84,6 +89,7 @@ export default function Staff() {
       {perf && <PerformanceSheet user={perf} onClose={() => setPerf(null)} onAssign={() => { setAssign(perf); setPerf(null) }} onEdit={() => { setForm(perf); setPerf(null) }} canManage={canManage} />}
       {assign && <AssignSheet user={assign} onClose={() => setAssign(null)} />}
       <ToggleDialog user={toggle} onClose={() => setToggle(null)} />
+      <StaffKhataSheet user={khata} onClose={() => setKhata(null)} />
     </div>
   )
 }
